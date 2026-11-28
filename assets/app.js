@@ -237,13 +237,40 @@
     const extension = entry.file.extension.toUpperCase();
     return entry.category ? `${entry.category} (${extension})` : extension;
   }
+  function markSettlement(label, filename) {
+    const marker = filename.trimEnd().match(/\(([Xx])\)(?:\.[^.]+)?$/);
+    if (!marker) return '';
+    const partial = marker[1] === 'x';
+    const status = partial ? 'Partially settled' : 'Transaction settled';
+    label.title = status;
+    Object.assign(label.style, {display:'inline-block', position:'relative', maxWidth:'100%'});
+    const ns = 'http://www.w3.org/2000/svg';
+    const cross = document.createElementNS(ns, 'svg');
+    cross.setAttribute('aria-hidden', 'true');
+    cross.setAttribute('viewBox', '0 0 100 100');
+    cross.setAttribute('preserveAspectRatio', 'none');
+    Object.assign(cross.style, {position:'absolute', top:'0', left:'0', width:'100%', height:'100%', pointerEvents:'none'});
+    const lines = document.createElementNS(ns, 'path');
+    lines.setAttribute('d', 'M2 8L98 92 M2 92L98 8');
+    lines.setAttribute('stroke', '#c71920');
+    lines.setAttribute('stroke-width', '2');
+    lines.setAttribute('stroke-linecap', 'round');
+    lines.setAttribute('vector-effect', 'non-scaling-stroke');
+    if (partial) lines.setAttribute('stroke-dasharray', '0.1 4');
+    cross.append(lines);
+    label.append(cross);
+    return status;
+  }
+
   function row(fileGroup, index) {
     const entries = fileGroup.files, grouped = entries.length > 1, file = entries[0].file;
     const tr = document.createElement('tr');
     const sn = element('td','sn',String(index));
     const nameCell = element('td','name-cell');
     const title = grouped ? fileGroup.name : file.name.replace(/\.[^.]+$/, '') || file.name;
-    nameCell.append(element('span','file-title',title));
+    const titleLabel = element('span','file-title',title);
+    const titleStatus = grouped ? '' : markSettlement(titleLabel, file.name);
+    nameCell.append(titleLabel);
     const folders = new Set(entries.map(({file}) => file.path.split('/').slice(1,-1).join('/') || 'root'));
     const folderLine = element('div','catalogue-folders');
     folderLine.append(icon('folder'),document.createTextNode([...folders].join(' · ')));
@@ -259,7 +286,13 @@
       const actions = element('div','file-links catalogue-actions');
       const open = link(item,'open');
       const label = grouped ? variantLabel(entry) : item.extension.toUpperCase();
-      open.replaceChildren(icon('eye'),element('span','',label || 'File'));
+      const linkLabel = element('span','',label || 'File');
+      const status = grouped ? markSettlement(linkLabel, item.name) : titleStatus;
+      if (status) {
+        open.title = open.getAttribute('aria-label') + ' - ' + status;
+        open.setAttribute('aria-label', open.title);
+      }
+      open.replaceChildren(icon('eye'),linkLabel);
       const download = link(item,'download');
       download.replaceChildren(icon('download'));
       download.title = download.getAttribute('aria-label');
